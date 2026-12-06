@@ -27,6 +27,6 @@ coverage/
 *.keystore
 
 # Not: Flutter projesinin kendi .gitignore dosyalari
-# (src/flutter_application_1/.gitignore ve android/.gitignore)
+# (src/cepara/.gitignore ve android/.gitignore)
 # platforma ozel uretilen dosyalari zaten haric tutuyor.
 # pubspec.lock bilerek git'e eklenir: herkes ayni paket surumlerini kullansin.

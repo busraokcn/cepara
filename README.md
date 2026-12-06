@@ -2,12 +2,12 @@
 
 **Destek finans uygulaması — kişisel harcama tetikleyici haritası.**
 
-Flutter projesi: `src/flutter_application_1`
+Flutter projesi: `src/cepara`
 
 ## Çalıştırma
 
 ```bash
-cd src/flutter_application_1
+cd src/cepara
 flutter pub get
 flutter run -d chrome   # veya -d edge, ya da bağlı bir Android telefon
 flutter test            # testleri çalıştır
