@@ -179,7 +179,7 @@ class _BasvurularSekmesi extends StatelessWidget {
                   _Adim('Sonuç', b.durum != BasvuruDurumu.inceleniyor),
                 ]),
                 const SizedBox(height: 8),
-                Text('${b.vadeAy} ay • aylık %${b.aylikKarOrani.toStringAsFixed(2)} kâr payı • ${tarihYaz(b.tarih)}'),
+                Text('${b.vadeAy} ay • aylık %${sayiYaz(b.aylikKarOrani)} kâr payı • ${tarihYaz(b.tarih)}'),
                 if (b.aciklama.isNotEmpty) Text(b.aciklama),
                 if (b.durum == BasvuruDurumu.inceleniyor)
                   TextButton(

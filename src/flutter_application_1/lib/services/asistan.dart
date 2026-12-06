@@ -33,6 +33,21 @@ class Uyari {
 const gunAdlari = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 const dilimAdlari = ['Sabah', 'Öğle', 'Akşam', 'Gece'];
 
+const _gunAdlariUzun = [
+  'Pazartesi',
+  'Salı',
+  'Çarşamba',
+  'Perşembe',
+  'Cuma',
+  'Cumartesi',
+  'Pazar'
+];
+const _dilimCogul = ['sabahları', 'öğlenleri', 'akşamları', 'geceleri'];
+
+/// Cümle içinde kullanmak için: (gun: 4, dilim: 2) -> "Cuma akşamları"
+String tetikleyiciAdi(({int gun, int dilim, double tutar}) t) =>
+    '${_gunAdlariUzun[t.gun]} ${_dilimCogul[t.dilim]}';
+
 int saatDilimi(int saat) => saat >= 6 && saat < 12
     ? 0
     : saat >= 12 && saat < 17
@@ -47,7 +62,7 @@ List<List<double>> harcamaTablosu(List<Islem> islemler) {
   final sinir = DateTime.now().subtract(const Duration(days: 90));
   for (final e in islemler.where((e) => !e.gelirMi && e.tarih.isAfter(sinir))) {
     // Kira/fatura gibi zorunlu ödemeler tetikleyici sayılmaz
-    if (e.kategori == 'Kira' || e.kategori == 'Fatura') continue;
+    if (zorunluMu(e)) continue;
     t[e.tarih.weekday - 1][saatDilimi(e.tarih.hour)] += e.tutar;
   }
   return t;
@@ -71,12 +86,16 @@ List<Uyari> uyarilariUret(CeparaDurum d) {
         'Henüz bütçe belirlemedin. Ayarlar\'dan aylık gelir ve bütçeni gir.'));
   }
 
-  // Bu hafta vs geçen hafta
+  // Bu hafta vs geçen hafta (kira/fatura hariç, yoksa ödeme haftası hep yüksek çıkar)
   double hafta(int kacHaftaOnce) {
     final bas = simdi.subtract(Duration(days: 7 * (kacHaftaOnce + 1)));
     final son = simdi.subtract(Duration(days: 7 * kacHaftaOnce));
     return d.islemler
-        .where((e) => !e.gelirMi && e.tarih.isAfter(bas) && !e.tarih.isAfter(son))
+        .where((e) =>
+            !e.gelirMi &&
+            !zorunluMu(e) &&
+            e.tarih.isAfter(bas) &&
+            !e.tarih.isAfter(son))
         .fold(0.0, (t, e) => t + e.tutar);
   }
 
@@ -92,7 +111,7 @@ List<Uyari> uyarilariUret(CeparaDurum d) {
       t.gun == simdi.weekday - 1 &&
       t.dilim >= saatDilimi(simdi.hour)) {
     u.add(Uyari(UyariSeviyesi.dikkat,
-        'Dikkat: ${gunAdlari[t.gun]} ${dilimAdlari[t.dilim].toLowerCase()} en çok harcadığın zaman. Bugün planlı harca!'));
+        'Dikkat: ${tetikleyiciAdi(t)} en çok harcadığın zaman. Bugün planlı harca!'));
   }
 
   if (d.profil.gelirTipi == GelirTipi.sabit && d.profil.aylikGelir > 0) {
@@ -160,7 +179,7 @@ String asistanCevapla(CeparaDurum d, String soru) {
     final oneriler = <String>[];
     final t = enBuyukTetikleyici(d);
     if (t != null) {
-      oneriler.add('• En çok ${gunAdlari[t.gun]} ${dilimAdlari[t.dilim].toLowerCase()} harcıyorsun. O saatlerde alışveriş uygulamalarını kapatmayı dene.');
+      oneriler.add('• En çok ${tetikleyiciAdi(t)} harcıyorsun. O saatlerde alışveriş uygulamalarını kapatmayı dene.');
     }
     final k = d.kategoriToplamlari(d.aydakiIslemler(DateTime.now()));
     if (k.containsKey('Kafe/Restoran')) {

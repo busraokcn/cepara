@@ -296,4 +296,11 @@ const giderKategorileri = [
 
 const gelirKategorileri = ['Maaş', 'Serbest iş', 'Burs', 'Harçlık', 'Diğer'];
 
+/// Her ay ödenmesi gereken, isteğe bağlı olmayan giderler.
+/// Harcama alışkanlığı hesaplarında (tetikleyici, Cepi, haftalık karşılaştırma)
+/// bunlar sayılmaz, çünkü kişinin "dürtüyle" harcadığı para değildir.
+const zorunluKategoriler = {'Kira', 'Fatura'};
+
+bool zorunluMu(Islem i) => zorunluKategoriler.contains(i.kategori);
+
 const yerler = ['Ev', 'İş/Okul', 'AVM', 'Market', 'Kafe', 'Çarşı', 'İnternet'];

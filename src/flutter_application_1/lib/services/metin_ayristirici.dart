@@ -35,10 +35,27 @@ double? tutarCevir(String metin) {
   return double.tryParse(s);
 }
 
-DateTime? _tarihBul(String metin) {
+/// Metindeki tarihi (gg.aa.yyyy) ve varsa saati (ss:dd) bulur.
+/// Saat yoksa: tarih bugünse şimdiki saat, değilse öğlen 12:00 kullanılır.
+DateTime? tarihBul(String metin) {
   final m = RegExp(r'(\d{2})[./-](\d{2})[./-](\d{4})').firstMatch(metin);
   if (m == null) return null;
-  return DateTime.tryParse('${m[3]}-${m[2]}-${m[1]}');
+  final gun = DateTime.tryParse('${m[3]}-${m[2]}-${m[1]}');
+  if (gun == null) return null;
+
+  // Tarihten sonra gelen ilk "19:42" gibi saati ara.
+  // Sadece ":" kabul edilir; "15.00" fişte fiyat da olabilir.
+  final s = RegExp(r'\b([01]\d|2[0-3]):([0-5]\d)\b')
+      .firstMatch(metin.substring(m.end));
+  if (s != null) {
+    return DateTime(gun.year, gun.month, gun.day, int.parse(s[1]!), int.parse(s[2]!));
+  }
+  final simdi = DateTime.now();
+  final bugunMu =
+      gun.year == simdi.year && gun.month == simdi.month && gun.day == simdi.day;
+  return bugunMu
+      ? DateTime(gun.year, gun.month, gun.day, simdi.hour, simdi.minute)
+      : DateTime(gun.year, gun.month, gun.day, 12);
 }
 
 const _kategoriAnahtarlari = {
@@ -105,7 +122,7 @@ AyrisanIslem? fisCozumle(String metin) {
     tutar: tutar,
     kategori: kategoriTahminEt(metin),
     aciklama: magaza,
-    tarih: _tarihBul(metin),
+    tarih: tarihBul(metin),
     yer: yerTahminEt(metin),
   );
 }
@@ -138,7 +155,7 @@ AyrisanIslem? smsCozumle(String metin) {
         ? (kucuk.contains('maa') ? 'Maaş' : 'Diğer')
         : kategoriTahminEt(metin),
     aciklama: isyeri ?? (gelirMi ? 'Gelen para (SMS)' : 'Kart harcaması (SMS)'),
-    tarih: _tarihBul(metin),
+    tarih: tarihBul(metin),
     yer: gelirMi ? null : yerTahminEt(metin),
   );
 }

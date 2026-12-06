@@ -107,6 +107,7 @@ class _KarsilamaEkraniState extends State<KarsilamaEkrani> {
     return Scaffold(
       body: SafeArea(
         child: ListView(
+          key: const PageStorageKey('karsilama'),
           padding: const EdgeInsets.all(24),
           children: [
             const SizedBox(height: 24),

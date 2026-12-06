@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../models.dart';
 import '../services/asistan.dart';
 import '../ui_ortak.dart';
 
@@ -25,9 +26,9 @@ class _HaritaEkraniState extends State<HaritaEkrani> {
     final t = enBuyukTetikleyici(d);
     final renk = Theme.of(context).colorScheme;
 
-    // Yer bazında toplamlar
+    // Yer bazında toplamlar (kira/fatura hariç: onlar bir "yer" alışkanlığı değil)
     final yerToplam = <String, double>{};
-    for (final e in d.islemler.where((e) => !e.gelirMi && e.yer != null)) {
+    for (final e in d.islemler.where((e) => !e.gelirMi && !zorunluMu(e) && e.yer != null)) {
       yerToplam[e.yer!] = (yerToplam[e.yer!] ?? 0) + e.tutar;
     }
     final yerSirali = yerToplam.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
@@ -47,7 +48,7 @@ class _HaritaEkraniState extends State<HaritaEkrani> {
                 leading: const Icon(Icons.local_fire_department, size: 36),
                 title: const Text('En büyük tetikleyicin'),
                 subtitle: Text(
-                    '${gunAdlari[t.gun]} ${dilimAdlari[t.dilim].toLowerCase()} • ${paraYaz(t.tutar)} (son 90 gün)'),
+                    '${tetikleyiciAdi(t)} • ${paraYaz(t.tutar)} (son 90 gün)'),
               ),
             ),
 
@@ -96,6 +97,9 @@ class _HaritaEkraniState extends State<HaritaEkrani> {
                     for (final e in yerSirali)
                       _Cubuk(e.key, e.value, yerSirali.first.value,
                           riskli: d.profil.riskliYerler.contains(e.key)),
+                    const SizedBox(height: 8),
+                    Text('Kira ve faturalar dahil değil.',
+                        style: Theme.of(context).textTheme.bodySmall),
                   ]),
           ),
 
@@ -141,7 +145,7 @@ class _HaritaEkraniState extends State<HaritaEkrani> {
 
   void _konumUyarisi(BuildContext context, String yer) {
     final d = Cepara.of(context);
-    final gecmis = d.islemler.where((e) => !e.gelirMi && e.yer == yer);
+    final gecmis = d.islemler.where((e) => !e.gelirMi && !zorunluMu(e) && e.yer == yer);
     final toplam = gecmis.fold(0.0, (t, e) => t + e.tutar);
     final riskli = d.profil.riskliYerler.contains(yer);
     if (!riskli && toplam == 0) {

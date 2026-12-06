@@ -41,6 +41,7 @@ class CepiEkrani extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Cepi')),
       body: ListView(
+        key: const PageStorageKey('cepi'),
         children: [
           const SizedBox(height: 16),
           Center(

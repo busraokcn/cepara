@@ -20,6 +20,7 @@ class OzetEkrani extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text('Merhaba ${d.profil.ad} 👋')),
       body: ListView(
+        key: const PageStorageKey('ozet'),
         padding: const EdgeInsets.only(bottom: 24),
         children: [
           // Bakiye kartı

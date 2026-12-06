@@ -2,18 +2,22 @@
 
 import 'package:material_ui/material_ui.dart';
 
-/// 1234.5 -> "1.234,50 ₺"
-String paraYaz(double tutar, {String simge = '₺'}) {
-  final negatif = tutar < 0;
-  final parcalar = tutar.abs().toStringAsFixed(2).split('.');
+/// Türkçe sayı yazımı: 1234.5 -> "1.234,50" (binlik nokta, ondalık virgül)
+String sayiYaz(double sayi, {int basamak = 2}) {
+  final negatif = sayi < 0;
+  final parcalar = sayi.abs().toStringAsFixed(basamak).split('.');
   final tam = parcalar[0];
   final b = StringBuffer();
   for (var i = 0; i < tam.length; i++) {
     if (i > 0 && (tam.length - i) % 3 == 0) b.write('.');
     b.write(tam[i]);
   }
-  return '${negatif ? '-' : ''}$b,${parcalar[1]} $simge';
+  final ondalik = parcalar.length > 1 ? ',${parcalar[1]}' : '';
+  return '${negatif ? '-' : ''}$b$ondalik';
 }
+
+/// 1234.5 -> "1.234,50 ₺"
+String paraYaz(double tutar, {String simge = '₺'}) => '${sayiYaz(tutar)} $simge';
 
 const dovizSimgeleri = {'TRY': '₺', 'USD': '\$', 'EUR': '€', 'ALTIN': 'gr'};
 const dovizAdlari = {

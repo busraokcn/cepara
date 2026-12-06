@@ -29,6 +29,7 @@ class DahaFazlaEkrani extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Daha fazla')),
       body: ListView(
+        key: const PageStorageKey('dahaFazla'),
         padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
           oge(Icons.map, 'Harcama tetikleyici haritası',

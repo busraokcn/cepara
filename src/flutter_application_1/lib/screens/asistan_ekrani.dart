@@ -12,9 +12,8 @@ class AsistanEkrani extends StatefulWidget {
 }
 
 class _AsistanEkraniState extends State<AsistanEkrani> {
-  final _mesajlar = <({bool ben, String metin})>[
-    (ben: false, metin: 'Merhaba! Ben Cepara asistanı 🤖 Paranla ilgili ne sormak istersin?'),
-  ];
+  static const _karsilama =
+      'Merhaba! Ben Cepara asistanı 🤖 Paranla ilgili ne sormak istersin?';
   final _kontrol = TextEditingController();
   final _kaydirma = ScrollController();
 
@@ -26,36 +25,69 @@ class _AsistanEkraniState extends State<AsistanEkrani> {
     'Bakiyem ne?',
   ];
 
+  @override
+  void initState() {
+    super.initState();
+    // Önceki sohbet varsa en alttan başla
+    WidgetsBinding.instance.addPostFrameCallback((_) => _enAltaKaydir(animasyon: false));
+  }
+
+  @override
+  void dispose() {
+    _kontrol.dispose();
+    _kaydirma.dispose();
+    super.dispose();
+  }
+
+  void _enAltaKaydir({bool animasyon = true}) {
+    if (!_kaydirma.hasClients) return;
+    final hedef = _kaydirma.position.maxScrollExtent;
+    if (animasyon) {
+      _kaydirma.animateTo(hedef,
+          duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+    } else {
+      _kaydirma.jumpTo(hedef);
+    }
+  }
+
   void _gonder(String metin) {
     if (metin.trim().isEmpty) return;
-    final cevap = asistanCevapla(Cepara.of(context), metin);
-    setState(() {
-      _mesajlar.add((ben: true, metin: metin.trim()));
-      _mesajlar.add((ben: false, metin: cevap));
-    });
+    final d = Cepara.of(context);
+    d.sohbeteEkle(metin.trim(), asistanCevapla(d, metin));
     _kontrol.clear();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_kaydirma.hasClients) {
-        _kaydirma.animateTo(_kaydirma.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
-      }
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _enAltaKaydir());
   }
 
   @override
   Widget build(BuildContext context) {
     final renk = Theme.of(context).colorScheme;
+    final d = Cepara.of(context);
+    // Karşılama mesajı her zaman en üstte, sonra kayıtlı sohbet
+    final mesajlar = [
+      (ben: false, metin: _karsilama),
+      for (final m in d.sohbet) (ben: m['ben'] == true, metin: '${m['metin']}'),
+    ];
     return Scaffold(
-      appBar: AppBar(title: const Text('Akıllı asistan')),
+      appBar: AppBar(
+        title: const Text('Akıllı asistan'),
+        actions: [
+          if (d.sohbet.isNotEmpty)
+            IconButton(
+              tooltip: 'Sohbeti temizle',
+              icon: const Icon(Icons.delete_sweep_outlined),
+              onPressed: d.sohbetiTemizle,
+            ),
+        ],
+      ),
       body: Column(
         children: [
           Expanded(
             child: ListView.builder(
               controller: _kaydirma,
               padding: const EdgeInsets.all(12),
-              itemCount: _mesajlar.length,
+              itemCount: mesajlar.length,
               itemBuilder: (_, i) {
-                final m = _mesajlar[i];
+                final m = mesajlar[i];
                 return Align(
                   alignment: m.ben ? Alignment.centerRight : Alignment.centerLeft,
                   child: Container(

@@ -23,7 +23,13 @@ void main() {
       expect(r.tutar, 476.40);
       expect(r.kategori, 'Market');
       expect(r.tur, IslemTuru.gider);
-      expect(r.tarih, DateTime(2026, 12, 6));
+      expect(r.tarih, DateTime(2026, 12, 6, 19, 42)); // Fişteki saat de okunur
+    });
+
+    test('saat yoksa geçmiş tarih öğlen 12:00 olur; fiyat saat sanılmaz', () {
+      expect(tarihBul('Tarih 01.03.2025 TOPLAM 15.00'), DateTime(2025, 3, 1, 12));
+      expect(tarihBul('01.03.2025 SAAT 09:05'), DateTime(2025, 3, 1, 9, 5));
+      expect(tarihBul('tarihsiz metin'), isNull);
     });
 
     test('örnek SMS okunur', () {
@@ -68,6 +74,37 @@ void main() {
       expect(paraYaz(1234.5), '1.234,50 ₺');
       expect(paraYaz(100), '100,00 ₺');
       expect(paraYaz(-1000000), '-1.000.000,00 ₺');
+      expect(paraYaz(1000, simge: '€'), '1.000,00 €');
+      expect(sayiYaz(2.5), '2,50');
+      expect(sayiYaz(35000, basamak: 0), '35.000');
+    });
+
+    test('örnek veriyle Cepi üzgün başlamaz', () async {
+      SharedPreferences.setMockInitialValues({});
+      final d = CeparaDurum();
+      d.ornekVeriYukle();
+      expect(d.cepiMutluluk, greaterThanOrEqualTo(60));
+    });
+
+    test('kira tetikleyici ve haftalık karşılaştırmada sayılmaz', () {
+      final d = CeparaDurum();
+      final pazartesiSabah = DateTime.now().subtract(const Duration(days: 1));
+      d.islemler = [
+        Islem(tur: IslemTuru.gider, tutar: 12000, kategori: 'Kira', tarih: pazartesiSabah),
+      ];
+      expect(enBuyukTetikleyici(d), isNull);
+      expect(uyarilariUret(d).where((u) => u.mesaj.contains('geçen haftadan')), isEmpty);
+    });
+
+    test('asistan sohbeti kaydedilir ve geri yüklenir', () async {
+      SharedPreferences.setMockInitialValues({});
+      final d = CeparaDurum();
+      d.sohbeteEkle('bakiyem ne', 'cevap');
+      await pumpEventQueue();
+      final yeni = CeparaDurum();
+      await yeni.yukle();
+      expect(yeni.sohbet.length, 2);
+      expect(yeni.sohbet.first['metin'], 'bakiyem ne');
     });
 
     test('bakiye ve tetikleyici', () {
@@ -116,18 +153,25 @@ void main() {
     expect(find.text('Katılım bankacılığı'), findsOneWidget);
 
     // "Daha fazla" altındaki her ekran açılır ve geri dönülür
-    tester.view.physicalSize = const Size(1080, 2400);
-    addTearDown(tester.view.resetPhysicalSize);
-    for (final s in [
-      'Harcama tetikleyici haritası',
-      'Akıllı asistan',
-      'İstek listesi',
-      'Katılım bankacılığı',
-      'Ayarlar ve kişiselleştirme',
-    ]) {
-      await tester.tap(find.text(s));
+    // Uzun bir telefon ekranı: menünün tamamı alt çubuğun üstünde kalsın
+    tester.view.physicalSize = const Size(1080, 2992);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
+    // menüdeki satır -> açılan ekranın başlığı
+    const ekranlar = {
+      'Harcama tetikleyici haritası': 'Tetikleyici haritası',
+      'Akıllı asistan': 'Akıllı asistan',
+      'İstek listesi': 'İstek listesi',
+      'Katılım bankacılığı': 'Katılım bankacılığı',
+      'Ayarlar ve kişiselleştirme': 'Ayarlar',
+    };
+    for (final e in ekranlar.entries) {
+      await tester.tap(find.text(e.key));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      expect(find.widgetWithText(AppBar, e.value), findsOneWidget,
+          reason: '${e.key} ekranı açılmadı');
       Navigator.of(tester.element(find.byType(AppBar).last)).pop();
       await tester.pumpAndSettle();
     }

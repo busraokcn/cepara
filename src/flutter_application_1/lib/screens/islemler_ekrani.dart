@@ -61,6 +61,7 @@ class _IslemlerEkraniState extends State<IslemlerEkrani> {
             child: liste.isEmpty
                 ? const Center(child: Text('Kayıt yok. "Ekle" ile başla.'))
                 : ListView.builder(
+                    key: const PageStorageKey('islemler'),
                     padding: const EdgeInsets.only(bottom: 88),
                     itemCount: liste.length,
                     itemBuilder: (context, i) {
@@ -82,7 +83,8 @@ class _IslemlerEkraniState extends State<IslemlerEkrani> {
                           leading: CircleAvatar(child: Icon(kategoriIkonu(e.kategori))),
                           title: Text(e.aciklama.isEmpty ? e.kategori : e.aciklama),
                           subtitle: Text([
-                            e.kategori,
+                            // Açıklama boşsa başlıkta zaten kategori yazıyor
+                            if (e.aciklama.isNotEmpty) e.kategori,
                             tarihYaz(e.tarih),
                             ?e.yer,
                             if (e.kaynak == 'fis') 'fiş',

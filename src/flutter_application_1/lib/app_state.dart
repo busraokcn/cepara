@@ -19,6 +19,10 @@ class CeparaDurum extends ChangeNotifier {
   DateTime? sonBesleme;
   bool yuklendi = false;
 
+  /// Asistanla yapılan sohbet: {'ben': true/false, 'metin': '...'}
+  List<Map<String, dynamic>> sohbet = [];
+  static const _sohbetSiniri = 60; // En fazla bu kadar mesaj saklanır
+
   // ---------- Kaydet / yükle ----------
 
   Future<void> yukle() async {
@@ -36,6 +40,10 @@ class CeparaDurum extends ChangeNotifier {
       cepiXp = j['cepiXp'] ?? 0;
       final sb = j['sonBesleme'];
       sonBesleme = sb == null ? null : DateTime.parse(sb);
+      sohbet = [
+        for (final m in j['sohbet'] ?? [])
+          {'ben': m['ben'] == true, 'metin': '${m['metin']}'}
+      ];
     }
     yuklendi = true;
     notifyListeners();
@@ -54,8 +62,25 @@ class CeparaDurum extends ChangeNotifier {
         'basvurular': [for (final e in basvurular) e.toJson()],
         'cepiXp': cepiXp,
         'sonBesleme': sonBesleme?.toIso8601String(),
+        'sohbet': sohbet,
       }),
     );
+  }
+
+  // ---------- Asistan sohbeti ----------
+
+  void sohbeteEkle(String soru, String cevap) {
+    sohbet.add({'ben': true, 'metin': soru});
+    sohbet.add({'ben': false, 'metin': cevap});
+    if (sohbet.length > _sohbetSiniri) {
+      sohbet = sohbet.sublist(sohbet.length - _sohbetSiniri);
+    }
+    _kaydet();
+  }
+
+  void sohbetiTemizle() {
+    sohbet = [];
+    _kaydet();
   }
 
   // ---------- Profil ----------
@@ -231,12 +256,23 @@ class CeparaDurum extends ChangeNotifier {
   /// 0-100 arası mutluluk. Bütçe disiplini, düzenli kayıt ve birikime göre.
   int get cepiMutluluk {
     var puan = 50.0;
-    // Bütçe disiplini
+    // Bütçe disiplini: kira/fatura gibi zorunlu ödemeler ayın başında
+    // toplu ödendiği için hesaba katılmaz; sadece isteğe bağlı harcamalara
+    // ve ayın ne kadarının geçtiğine bakılır.
     if (etkinButce > 0) {
-      final k = butceKullanimi;
-      final ayIlerleme = DateTime.now().day /
-          DateTime(DateTime.now().year, DateTime.now().month + 1, 0).day;
-      puan += (ayIlerleme - k) * 60; // Ayın gerisinde harcıyorsan artı
+      final simdi = DateTime.now();
+      final buAy = aydakiIslemler(simdi).where((e) => !e.gelirMi);
+      final zorunlu = buAy.where(zorunluMu).fold(0.0, (t, e) => t + e.tutar);
+      final esnekButce = etkinButce - zorunlu;
+      final esnekHarcama = buAyGider - zorunlu;
+      final ayIlerleme =
+          simdi.day / DateTime(simdi.year, simdi.month + 1, 0).day;
+      if (esnekButce > 0) {
+        // Ayın gerisinde harcıyorsan artı, önündeysen eksi
+        puan += (ayIlerleme - esnekHarcama / esnekButce) * 60;
+      } else {
+        puan -= 30; // Zorunlu ödemeler bile bütçeyi aşıyor
+      }
     }
     // Son 3 günde kayıt tutulduysa
     final ucGunOnce = DateTime.now().subtract(const Duration(days: 3));
@@ -264,6 +300,7 @@ class CeparaDurum extends ChangeNotifier {
     basvurular = [];
     cepiXp = 0;
     sonBesleme = null;
+    sohbet = [];
     await _kaydet();
   }
 
@@ -292,6 +329,8 @@ class CeparaDurum extends ChangeNotifier {
       IstekOgesi(ad: 'Kulaklık', fiyat: 4500),
       IstekOgesi(ad: 'Spor ayakkabı', fiyat: 3200, eklenme: g(3, 12)),
     ];
+    // Örnek birikimler 2 gün önce eklenmiş sayılır, Cepi tok başlar
+    sonBesleme = g(2, 12);
     if (profil.aylikGelir == 0) {
       profil = profil.copyWith(aylikGelir: 35000, aylikButce: 25000, maasGunu: 15);
     }

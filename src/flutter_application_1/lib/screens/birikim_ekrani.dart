@@ -31,6 +31,7 @@ class _BirikimEkraniState extends State<BirikimEkrani> {
         label: const Text('Hedef ekle'),
       ),
       body: ListView(
+        key: const PageStorageKey('birikim'),
         padding: const EdgeInsets.only(bottom: 88),
         children: [
           BolumKarti(
@@ -105,7 +106,7 @@ class _BirikimEkraniState extends State<BirikimEkrani> {
                     style: Theme.of(context).textTheme.headlineSmall),
                 const SizedBox(height: 8),
                 Text(
-                  'Kurlar: ${kurlar.entries.where((e) => e.key != 'TRY').map((e) => '${dovizSimgeleri[e.key]} ${e.value.toStringAsFixed(2)}').join('  •  ')}\n'
+                  '${kurlar.entries.where((e) => e.key != 'TRY').map((e) => '1 ${dovizSimgeleri[e.key]} = ${paraYaz(e.value)}').join('  •  ')}\n'
                   'Kurları Ayarlar\'dan güncelleyebilirsin.',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodySmall,
@@ -118,9 +119,8 @@ class _BirikimEkraniState extends State<BirikimEkrani> {
     );
   }
 
-  String _miktarYaz(double m, String doviz) => doviz == 'TRY'
-      ? paraYaz(m)
-      : '${m.toStringAsFixed(2).replaceAll('.', ',')} ${dovizSimgeleri[doviz]}';
+  String _miktarYaz(double m, String doviz) =>
+      paraYaz(m, simge: dovizSimgeleri[doviz] ?? doviz);
 
   Future<void> _hedefEkle(BuildContext context) async {
     final d = Cepara.of(context);
