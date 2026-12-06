@@ -1,0 +1,6 @@
+# Flutter bu dosyalari her "flutter pub get" calistiginda LF satir sonuyla
+# yeniden yazar. Windows'ta Git bunlari CRLF bekledigi icin, icerik ayni olsa
+# bile "degisti" gosterir. LF'de sabitleyince bu sahte degisiklikler kaybolur.
+**/flutter/generated_plugin_registrant.* text eol=lf
+**/flutter/generated_plugins.cmake text eol=lf
+**/Flutter/GeneratedPluginRegistrant.swift text eol=lf
