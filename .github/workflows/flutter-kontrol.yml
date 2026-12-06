@@ -1,0 +1,31 @@
+# Her Pull Request'te ve main'e her birleştirmede kodu otomatik kontrol eder.
+# Kırmızı (başarısız) olursa: PR sayfasında "Details"e tıklayıp hatayı oku.
+name: Flutter kontrol
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  kontrol:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/cepara
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Paketleri indir
+        run: flutter pub get
+
+      - name: Kod analizi
+        run: flutter analyze
+
+      - name: Testler
+        run: flutter test
