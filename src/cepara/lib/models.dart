@@ -19,6 +19,8 @@ class Islem {
   final DateTime tarih;
   final String? yer; // Harcamanın yapıldığı yer (konum tabanlı uyarılar için)
   final String kaynak; // 'elle', 'fis' (OCR) veya 'sms'
+  final double? enlem; // GPS konumu; konum eklenmediyse null
+  final double? boylam;
 
   Islem({
     String? id,
@@ -29,10 +31,15 @@ class Islem {
     DateTime? tarih,
     this.yer,
     this.kaynak = 'elle',
+    this.enlem,
+    this.boylam,
   })  : id = id ?? yeniId(),
         tarih = tarih ?? DateTime.now();
 
   bool get gelirMi => tur == IslemTuru.gelir;
+
+  /// Bölgeler ekranında yalnızca konumlu harcamalar kullanılır.
+  bool get konumluMu => enlem != null && boylam != null;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -43,6 +50,8 @@ class Islem {
         'tarih': tarih.toIso8601String(),
         'yer': yer,
         'kaynak': kaynak,
+        'enlem': enlem,
+        'boylam': boylam,
       };
 
   factory Islem.fromJson(Map<String, dynamic> j) => Islem(
@@ -54,7 +63,45 @@ class Islem {
         tarih: DateTime.parse(j['tarih']),
         yer: j['yer'],
         kaynak: j['kaynak'] ?? 'elle',
+        enlem: (j['enlem'] as num?)?.toDouble(),
+        boylam: (j['boylam'] as num?)?.toDouble(),
       );
+}
+
+enum RiskSeviyesi { dusuk, orta, yuksek }
+
+/// Birbirine 200 m'den yakın harcamaların oluşturduğu bölge.
+/// Risk servisi (lib/data/risk_servisi.dart) hesaplar, Bölgeler ekranı gösterir.
+class Bolge {
+  final String ad; // Bölgedeki en sık "yer" (ör. "AVM"), yoksa "Bölge 1" gibi
+  final double enlem; // Bölgenin merkezi
+  final double boylam;
+  final List<Islem> islemler; // Bölgedeki harcamalar
+  final double butceOrani; // Bölgedeki toplam / aylık bütçe (0.33 = bütçenin %33'ü)
+  final int? riskPuani; // 0-100; 5'ten az harcama varsa null (yeterli veri yok)
+
+  const Bolge({
+    required this.ad,
+    required this.enlem,
+    required this.boylam,
+    required this.islemler,
+    required this.butceOrani,
+    this.riskPuani,
+  });
+
+  int get harcamaSayisi => islemler.length;
+
+  double get toplamTutar => islemler.fold(0.0, (t, e) => t + e.tutar);
+
+  /// 0-33 düşük (yeşil), 34-66 orta (turuncu), 67-100 yüksek (kırmızı).
+  /// Puan yoksa (yeterli veri yoksa) null.
+  RiskSeviyesi? get seviye {
+    final p = riskPuani;
+    if (p == null) return null;
+    if (p <= 33) return RiskSeviyesi.dusuk;
+    if (p <= 66) return RiskSeviyesi.orta;
+    return RiskSeviyesi.yuksek;
+  }
 }
 
 /// Döviz / altın cinsinden birikim hedefi.
