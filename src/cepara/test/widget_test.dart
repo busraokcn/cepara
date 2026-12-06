@@ -130,6 +130,10 @@ void main() {
 
   testWidgets('Uygulama açılır, karşılama ekranından ana sayfaya geçilir',
       (tester) async {
+    // Gerçek bir telefon boyutu (Pixel 8 Pro): her şey ekrana sığsın
+    tester.view.physicalSize = const Size(1344, 2992);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({});
     final durum = CeparaDurum();
     await durum.yukle();
@@ -142,7 +146,8 @@ void main() {
     await tester.tap(find.text('Başlayalım'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Merhaba Ayşe 👋'), findsOneWidget);
+    // Başlık günün saatine göre selam verir: "Günaydın, Ayşe" gibi
+    expect(find.textContaining(', Ayşe'), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
 
     // Tüm sekmeler hatasız açılır
@@ -153,18 +158,13 @@ void main() {
     expect(find.text('Katılım bankacılığı'), findsOneWidget);
 
     // "Daha fazla" altındaki her ekran açılır ve geri dönülür
-    // Uzun bir telefon ekranı: menünün tamamı alt çubuğun üstünde kalsın
-    tester.view.physicalSize = const Size(1080, 2992);
-    tester.view.devicePixelRatio = 2.6;
-    addTearDown(tester.view.reset);
-    await tester.pumpAndSettle();
     // menüdeki satır -> açılan ekranın başlığı
     const ekranlar = {
-      'Harcama tetikleyici haritası': 'Tetikleyici haritası',
+      'Tetikleyici haritası': 'Tetikleyici haritası',
       'Akıllı asistan': 'Akıllı asistan',
       'İstek listesi': 'İstek listesi',
       'Katılım bankacılığı': 'Katılım bankacılığı',
-      'Ayarlar ve kişiselleştirme': 'Ayarlar',
+      'Ayarlar': 'Ayarlar',
     };
     for (final e in ekranlar.entries) {
       await tester.tap(find.text(e.key));
