@@ -9,9 +9,12 @@ Flutter projesi: `src/cepara`
 ```bash
 cd src/cepara
 flutter pub get
-flutter run -d chrome   # veya -d edge, ya da bağlı bir Android telefon
+flutter run -d chrome   # veya -d edge, ya da açık bir emülatör / bağlı bir Android telefon
 flutter test            # testleri çalıştır
 ```
+
+> Flutter komutları yalnızca `src/cepara` klasöründe çalışır. Deponun ana klasöründe
+> çalıştırırsan `No pubspec.yaml file found` hatası alırsın. Git komutları ise iki yerde de çalışır.
 
 İlk açılışta ad ve gelir tipi sorulur. "Örnek veri yükle" açık kalırsa uygulama dolu gelir.
 
@@ -35,7 +38,7 @@ flutter test            # testleri çalıştır
 ## Kod yapısı
 
 ```
-lib/
+src/cepara/lib/
   main.dart              uygulama, alt menü, karşılama ekranı
   models.dart            veri tipleri (İşlem, Birikim hedefi, İstek, Başvuru, Profil)
   app_state.dart         tüm veriler + hesaplar, telefona kaydetme
