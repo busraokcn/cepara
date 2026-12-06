@@ -1,4 +1,5 @@
 import 'package:cepara/app_state.dart';
+import 'package:cepara/data/islem_deposu.dart';
 import 'package:cepara/main.dart';
 import 'package:cepara/models.dart';
 import 'package:cepara/services/asistan.dart';
@@ -8,6 +9,30 @@ import 'package:cepara/ui_ortak.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// Testlerde gerçek SQLite yok (telefon değil), bu yüzden işlemler
+/// bellekte tutulur. Uygulamanın kendisi yine SqliteIslemDeposu kullanır.
+class _BellekDeposu implements IslemDeposu {
+  final _liste = <Islem>[];
+
+  @override
+  Future<List<Islem>> hepsi() async =>
+      [..._liste]..sort((a, b) => b.tarih.compareTo(a.tarih));
+
+  @override
+  Future<void> ekle(Islem islem) async => _liste.add(islem);
+
+  @override
+  Future<void> guncelle(Islem islem) async {
+    final i = _liste.indexWhere((e) => e.id == islem.id);
+    if (i >= 0) _liste[i] = islem;
+  }
+
+  @override
+  Future<void> sil(String id) async => _liste.removeWhere((e) => e.id == id);
+}
+
+CeparaDurum _durum() => CeparaDurum(depo: _BellekDeposu());
 
 void main() {
   group('Metin okuma (fiş / SMS)', () {
@@ -61,7 +86,7 @@ void main() {
     });
 
     test('gelirsiz başvuru reddedilir, uygun başvuru onaylanır', () {
-      final d = CeparaDurum();
+      final d = _durum();
       final b = KrediBasvurusu(urun: 'Tel', tutar: 12000, vadeAy: 12, aylikKarOrani: 2);
       expect(basvuruDegerlendir(d, b).durum, BasvuruDurumu.reddedildi);
       d.profil = d.profil.copyWith(aylikGelir: 30000);
@@ -81,13 +106,13 @@ void main() {
 
     test('örnek veriyle Cepi üzgün başlamaz', () async {
       SharedPreferences.setMockInitialValues({});
-      final d = CeparaDurum();
-      d.ornekVeriYukle();
+      final d = _durum();
+      await d.ornekVeriYukle();
       expect(d.cepiMutluluk, greaterThanOrEqualTo(60));
     });
 
     test('kira tetikleyici ve haftalık karşılaştırmada sayılmaz', () {
-      final d = CeparaDurum();
+      final d = _durum();
       final pazartesiSabah = DateTime.now().subtract(const Duration(days: 1));
       d.islemler = [
         Islem(tur: IslemTuru.gider, tutar: 12000, kategori: 'Kira', tarih: pazartesiSabah),
@@ -98,17 +123,17 @@ void main() {
 
     test('asistan sohbeti kaydedilir ve geri yüklenir', () async {
       SharedPreferences.setMockInitialValues({});
-      final d = CeparaDurum();
+      final d = _durum();
       d.sohbeteEkle('bakiyem ne', 'cevap');
       await pumpEventQueue();
-      final yeni = CeparaDurum();
+      final yeni = _durum();
       await yeni.yukle();
       expect(yeni.sohbet.length, 2);
       expect(yeni.sohbet.first['metin'], 'bakiyem ne');
     });
 
     test('bakiye ve tetikleyici', () {
-      final d = CeparaDurum();
+      final d = _durum();
       final cuma = DateTime(2026, 12, 4, 20); // Cuma akşam
       d.islemler = [
         Islem(tur: IslemTuru.gelir, tutar: 1000, kategori: 'Maaş', tarih: cuma),
@@ -123,7 +148,7 @@ void main() {
     });
 
     test('asistan harcamayı cevaplar', () {
-      final d = CeparaDurum();
+      final d = _durum();
       expect(asistanCevapla(d, 'Bu ay ne kadar harcadım?'), contains('harcadın'));
     });
   });
@@ -135,7 +160,7 @@ void main() {
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({});
-    final durum = CeparaDurum();
+    final durum = _durum();
     await durum.yukle();
     await tester.pumpWidget(CeparaUygulamasi(durum: durum));
     await tester.pumpAndSettle();
