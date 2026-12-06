@@ -4,11 +4,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
+import 'data/islem_deposu.dart';
+import 'data/sqlite_islem_deposu.dart';
 
 /// Uygulamanın tüm verisini tutan ve değişince ekranları güncelleyen sınıf.
 /// Veriler telefonda (SharedPreferences) JSON olarak saklanır.
 class CeparaDurum extends ChangeNotifier {
+  CeparaDurum({IslemDeposu? depo}) : _depo = depo ?? SqliteIslemDeposu();
+
   static const _anahtar = 'cepara_veri_v1';
+
+  /// İşlemler SQLite'ta tutulur. Diğer veriler şimdilik SharedPreferences'ta.
+  final IslemDeposu _depo;
 
   Profil profil = const Profil();
   List<Islem> islemler = [];
@@ -25,13 +32,14 @@ class CeparaDurum extends ChangeNotifier {
 
   // ---------- Kaydet / yükle ----------
 
-  Future<void> yukle() async {
+    Future<void> yukle() async {
     final prefs = await SharedPreferences.getInstance();
     final metin = prefs.getString(_anahtar);
+    List<Islem> eskiIslemler = [];
     if (metin != null) {
       final j = jsonDecode(metin) as Map<String, dynamic>;
       profil = Profil.fromJson(j['profil'] ?? {});
-      islemler = [for (final e in j['islemler'] ?? []) Islem.fromJson(e)];
+      eskiIslemler = [for (final e in j['islemler'] ?? []) Islem.fromJson(e)];
       hedefler = [for (final e in j['hedefler'] ?? []) BirikimHedefi.fromJson(e)];
       istekler = [for (final e in j['istekler'] ?? []) IstekOgesi.fromJson(e)];
       basvurular = [
@@ -45,6 +53,18 @@ class CeparaDurum extends ChangeNotifier {
           {'ben': m['ben'] == true, 'metin': '${m['metin']}'}
       ];
     }
+
+    islemler = await _depo.hepsi();
+
+    // Tek seferlik taşıma: eski sürümde işlemler SharedPreferences'taydı.
+    if (islemler.isEmpty && eskiIslemler.isNotEmpty) {
+      for (final i in eskiIslemler) {
+        await _depo.ekle(i);
+      }
+      islemler = await _depo.hepsi();
+      await _kaydet(); // eski JSON'dan işlemleri temizler
+    }
+
     yuklendi = true;
     notifyListeners();
   }
@@ -56,7 +76,6 @@ class CeparaDurum extends ChangeNotifier {
       _anahtar,
       jsonEncode({
         'profil': profil.toJson(),
-        'islemler': [for (final e in islemler) e.toJson()],
         'hedefler': [for (final e in hedefler) e.toJson()],
         'istekler': [for (final e in istekler) e.toJson()],
         'basvurular': [for (final e in basvurular) e.toJson()],
@@ -92,15 +111,17 @@ class CeparaDurum extends ChangeNotifier {
 
   // ---------- İşlemler ----------
 
-  void islemEkle(Islem i) {
+    void islemEkle(Islem i) {
     islemler.insert(0, i);
     islemler.sort((a, b) => b.tarih.compareTo(a.tarih));
     cepiXp += 5; // Kayıt tutmak Cepi'yi mutlu eder
+    _depo.ekle(i);
     _kaydet();
   }
 
   void islemSil(String id) {
     islemler.removeWhere((e) => e.id == id);
+    _depo.sil(id);
     _kaydet();
   }
 
@@ -292,7 +313,10 @@ class CeparaDurum extends ChangeNotifier {
   }
 
   /// Verileri sıfırlar (Ayarlar ekranından).
-  Future<void> hepsiniSil() async {
+    Future<void> hepsiniSil() async {
+    for (final i in islemler) {
+      await _depo.sil(i.id);
+    }
     profil = const Profil();
     islemler = [];
     hedefler = [];
@@ -305,7 +329,10 @@ class CeparaDurum extends ChangeNotifier {
   }
 
   /// Uygulamayı denemek için örnek veri yükler.
-  void ornekVeriYukle() {
+    Future<void> ornekVeriYukle() async {
+    for (final i in islemler) {
+      await _depo.sil(i.id);
+    }
     final s = DateTime.now();
     DateTime g(int gunOnce, int saat) =>
         DateTime(s.year, s.month, s.day - gunOnce, saat);
@@ -319,7 +346,10 @@ class CeparaDurum extends ChangeNotifier {
       Islem(tur: IslemTuru.gider, tutar: 1100, kategori: 'Fatura', tarih: g(1, 11), yer: 'İnternet'),
       Islem(tur: IslemTuru.gider, tutar: 95, kategori: 'Ulaşım', tarih: g(0, 8), yer: 'İş/Okul'),
       Islem(tur: IslemTuru.gider, tutar: 2400, kategori: 'Eğlence', tarih: g(9, 21), yer: 'AVM'),
-    ]..sort((a, b) => b.tarih.compareTo(a.tarih));
+        ]..sort((a, b) => b.tarih.compareTo(a.tarih));
+    for (final i in islemler) {
+      await _depo.ekle(i);
+    }
     hedefler = [
       BirikimHedefi(ad: 'Acil durum fonu', doviz: 'TRY', hedef: 50000, biriken: 12000),
       BirikimHedefi(ad: 'Tatil', doviz: 'EUR', hedef: 1000, biriken: 250),
